@@ -1,0 +1,11 @@
+{
+  "name": "Demo API",
+  "variables": { "baseUrl": "https://jsonplaceholder.typicode.com" },
+  "requests": [
+    { "name": "Get user 1", "method": "GET", "url": "{{baseUrl}}/users/1",
+      "headers": { "Accept": "application/json" },
+      "assertions": [ { "type": "status", "expected": 200 }, { "type": "jsonEquals", "path": "id", "expected": 1 } ] },
+    { "name": "List posts", "method": "GET", "url": "{{baseUrl}}/posts?_limit=2",
+      "assertions": [ { "type": "status", "expected": 200 } ] }
+  ]
+}
