@@ -1,0 +1,10 @@
+{
+  "name": "qk-5",
+  "version": "1.0.0",
+  "description": "Local API client with no account: import Postman and Bruno collections, run requests and assertions from a CLI, web studio or MCP server.",
+  "license": "MIT",
+  "bin": { "qk5": "bin/qk5.js" },
+  "scripts": { "test": "node --test", "start": "node src/server.js", "mcp": "node src/mcp.js" },
+  "engines": { "node": ">=18" },
+  "keywords": ["api-client","postman","bruno","curl","http","mcp","testing"]
+}
