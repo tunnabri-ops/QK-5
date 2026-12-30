@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>QK-5 API Client</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}main{max-width:980px;margin:auto;padding:24px}
+h1{margin:0}.sub{color:#94a3b8}label{display:block;margin:14px 0 4px;font-size:13px;color:#94a3b8}
+input,select,textarea{width:100%;box-sizing:border-box;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:10px}
+.row{display:grid;grid-template-columns:130px 1fr;gap:10px}button{background:#38bdf8;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer;margin:14px 8px 0 0}
+button.alt{background:#334155;color:#e2e8f0}pre{background:#020617;border:1px solid #1e293b;border-radius:8px;padding:14px;overflow:auto;white-space:pre-wrap;min-height:80px}</style></head>
+<body><main><h1>QK-5</h1><p class="sub">Local API client. No account, no cloud sync — requests run from this machine.</p>
+<div class="row"><div><label>Method</label><select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></div>
+<div><label>URL ({{variables}} supported)</label><input id="url" value="{{baseUrl}}/users/1"></div></div>
+<label>Variables (one key=value per line)</label><textarea id="env" rows="2">baseUrl=https://jsonplaceholder.typicode.com</textarea>
+<label>Headers (JSON)</label><textarea id="headers" rows="2">{"Accept":"application/json"}</textarea>
+<label>Body</label><textarea id="body" rows="4"></textarea>
+<label>Import: paste a Postman collection, a Bruno .bru file, or a curl command</label><textarea id="importText" rows="4"></textarea>
+<button id="send">Send</button><button class="alt" id="imp">Import first request</button><button class="alt" id="curlBtn">Copy as curl</button>
+<label>Response</label><pre id="out">Ready.</pre></main>
+<script>
+const $=id=>document.getElementById(id);
+function env(){const o={};for(const l of $('env').value.split('\n')){const i=l.indexOf('=');if(i>0)o[l.slice(0,i).trim()]=l.slice(i+1).trim();}return o;}
+function request(){let h={};try{h=JSON.parse($('headers').value||'{}');}catch(e){throw new Error('Headers must be JSON');}
+ return {name:'Studio request',method:$('method').value,url:$('url').value,headers:h,body:$('body').value};}
+async function post(path,data){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return r.json();}
+function fill(r){$('method').value=r.method;$('url').value=r.url;$('headers').value=JSON.stringify(r.headers||{},null,2);$('body').value=r.body||'';}
+$('send').onclick=async()=>{$('out').textContent='Sending…';try{const r=await post('/api/run',{request:request(),env:env()});
+ $('out').textContent=`${r.status} · ${r.ms} ms\n\n${r.body}`;}catch(e){$('out').textContent=String(e.message||e);}};
+$('imp').onclick=async()=>{const t=$('importText').value.trim();try{
+ if(t.startsWith('curl'))fill(await post('/api/import/curl',{text:t}));
+ else if(t.startsWith('{')){const c=await post('/api/import/postman',{text:t});if(c.requests&&c.requests[0])fill(c.requests[0]);$('out').textContent=`Imported ${c.requests?c.requests.length:0} request(s) from "${c.name}".`;}
+ else fill(await post('/api/import/bruno',{text:t}));}catch(e){$('out').textContent=String(e.message||e);}};
+$('curlBtn').onclick=async()=>{const r=await post('/api/export/curl',{request:request(),env:env()});
+ $('out').textContent=r.curl||r.error;if(r.curl&&navigator.clipboard)navigator.clipboard.writeText(r.curl);};
+</script></body></html>
