@@ -68,3 +68,17 @@ test('normalizeRequest rejects unknown methods',()=>
   assert.throws(()=>core.normalizeRequest({method:'FETCH',url:'https://x.test'})));
 test('basic auth header is base64',()=>
   assert.equal(core.authHeaders({type:'basic',username:'a',password:'b'}).Authorization,'Basic YTpi'));
+test('curl import joins repeated data and encodes urlencode parts',()=>{
+  const r=core.importCurl('curl https://x.test -d a=1 -d b=2 --data-urlencode "q=hello world"');
+  assert.equal(r.body,'a=1&b=2&q=hello%20world');assert.equal(r.method,'POST');});
+test('curl --json sets JSON headers',()=>{
+  const r=core.importCurl(`curl https://x.test --json '{"a":1}'`);
+  assert.equal(r.headers['Content-Type'],'application/json');
+  assert.equal(r.headers.Accept,'application/json');});
+test('curl -G moves data into the query string',()=>{
+  const r=core.importCurl('curl -G https://x.test/search -d q=ada -d page=2');
+  assert.equal(r.method,'GET');assert.equal(r.url,'https://x.test/search?q=ada&page=2');
+  assert.equal(r.body,'');});
+test('curl import does not mistake flag values for the URL',()=>{
+  const r=core.importCurl('curl -s --retry 3 --max-time 10 https://x.test/a');
+  assert.equal(r.url,'https://x.test/a');});

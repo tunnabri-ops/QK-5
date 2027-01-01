@@ -118,17 +118,37 @@ function shellTokens(s){
 function importCurl(command){
   const t=shellTokens(String(command).replace(/\\\n/g,' ').trim());
   if(t[0]!=='curl')throw new Error('Command must start with curl');
-  let method=null,url='',body='',auth=null;const headers={};
+  let method=null,url='',auth=null,getWithData=false;const headers={};const dataParts=[];
+  const addData=(v)=>{dataParts.push(v??'');if(!method)method='POST';};
   for(let i=1;i<t.length;i++){const a=t[i];
     if(a==='-X'||a==='--request')method=t[++i];
-    else if(a==='-H'||a==='--header'){const h=t[++i]||'';const j=h.indexOf(':');if(j>0)headers[h.slice(0,j).trim()]=h.slice(j+1).trim();}
-    else if(['-d','--data','--data-raw','--data-binary','--json'].includes(a)){body=t[++i]||'';if(!method)method='POST';}
+    else if(a==='-H'||a==='--header'){const h=t[++i]||'';const j=h.indexOf(':');
+      if(j>0)headers[h.slice(0,j).trim()]=h.slice(j+1).trim();
+      else if(h.endsWith(';'))headers[h.slice(0,-1).trim()]='';}
+    else if(['-d','--data','--data-raw','--data-binary','--data-ascii'].includes(a))addData(t[++i]);
+    else if(a==='--data-urlencode'){const v=t[++i]||'';const j=v.indexOf('=');
+      addData(j>0?`${encodeURIComponent(v.slice(0,j))}=${encodeURIComponent(v.slice(j+1))}`:encodeURIComponent(v));}
+    else if(a==='--json'){addData(t[++i]);
+      if(!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='application/json';
+      if(!Object.keys(headers).some(k=>k.toLowerCase()==='accept'))headers.Accept='application/json';}
+    else if(a==='-G'||a==='--get')getWithData=true;
     else if(a==='-u'||a==='--user'){const [u,...p]=(t[++i]||'').split(':');auth={type:'basic',username:u,password:p.join(':')};}
+    else if(a==='-b'||a==='--cookie')headers.Cookie=t[++i]||'';
     else if(a==='--url')url=t[++i]||'';
     else if(!a.startsWith('-')&&!url)url=a;
-    else if(['-o','--output','-A','--user-agent','-e','--referer','--max-time'].includes(a))i++;
+    // Flags that take a value we do not model: skip the value too, so it is
+    // never mistaken for the URL. Bare switches (-s, -i, --compressed...)
+    // fall through and are ignored.
+    else if(['-o','--output','-A','--user-agent','-e','--referer','--max-time','--connect-timeout',
+      '--retry','--retry-delay','-w','--write-out','--cacert','--cert','--key','-x','--proxy',
+      '--resolve','--interface','-F','--form','--upload-file','-T'].includes(a))i++;
   }
   if(!url)throw new Error('No URL found in curl command');
+  let body=dataParts.join('&');
+  if(getWithData&&body){
+    url+=`${url.includes('?')?'&':'?'}${body}`;body='';
+    if(method==='POST')method='GET';
+  }
   return normalizeRequest({name:`${(method||'GET').toUpperCase()} ${url}`,method:method||'GET',url,headers,body,auth});
 }
 function q(s){return `'${String(s).replace(/'/g,`'\\''`)}'`;}
