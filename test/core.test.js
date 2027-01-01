@@ -82,3 +82,16 @@ test('curl -G moves data into the query string',()=>{
 test('curl import does not mistake flag values for the URL',()=>{
   const r=core.importCurl('curl -s --retry 3 --max-time 10 https://x.test/a');
   assert.equal(r.url,'https://x.test/a');});
+test('variables resolve inside every auth field',()=>{
+  const {request,missing}=core.resolveRequest(
+    {method:'GET',url:'https://x.test',auth:{type:'basic',username:'{{user}}',password:'{{pass}}'}},
+    {user:'ada'});
+  assert.equal(request.auth.username,'ada');assert.deepEqual(missing,['pass']);
+  const key=core.resolveRequest(
+    {method:'GET',url:'https://x.test',auth:{type:'apikey',key:'X-Key',value:'{{apiKey}}'}},
+    {apiKey:'k1'});
+  assert.equal(key.request.auth.value,'k1');});
+test('Postman export keeps auth through a round-trip',()=>{
+  const c=core.importPostman(postman);
+  const back=core.importPostman(core.exportPostman(c));
+  assert.deepEqual(back.requests[0].auth,{type:'bearer',token:'{{token}}'});});

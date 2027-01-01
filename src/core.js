@@ -27,8 +27,12 @@ function resolveRequest(req,env={}){
   const take=v=>{const x=applyVars(v,env);x.missing.forEach(m=>missing.add(m));return x.text;};
   r.url=take(r.url);r.body=take(r.body);
   for(const k of Object.keys(r.headers))r.headers[k]=take(r.headers[k]);
-  if(r.auth&&r.auth.token)r.auth={...r.auth,token:take(r.auth.token)};
-  if(r.auth&&r.auth.password)r.auth={...r.auth,password:take(r.auth.password)};
+  if(r.auth){
+    r.auth={...r.auth};
+    for(const k of ['token','username','password','key','value']){
+      if(r.auth[k])r.auth[k]=take(r.auth[k]);
+    }
+  }
   return {request:r,missing:[...missing]};
 }
 function authHeaders(auth){
@@ -160,12 +164,22 @@ function toCurl(req,env={}){
   if(r.body&&!['GET','HEAD'].includes(r.method))parts.push(`--data-raw ${q(r.body)}`);
   return parts.join(' \\\n  ');
 }
+function postmanAuthOut(auth){
+  if(!auth)return undefined;
+  if(auth.type==='bearer')return {type:'bearer',bearer:[{key:'token',value:auth.token||''}]};
+  if(auth.type==='basic')return {type:'basic',basic:[
+    {key:'username',value:auth.username||''},{key:'password',value:auth.password||''}]};
+  if(auth.type==='apikey')return {type:'apikey',apikey:[
+    {key:'key',value:auth.key||''},{key:'value',value:auth.value||''}]};
+  return undefined;
+}
 function exportPostman(collection){
   return {info:{name:collection.name||'QK-5 collection',
     schema:'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},
     variable:Object.entries(collection.variables||{}).map(([key,value])=>({key,value})),
     item:(collection.requests||[]).map(r=>{const n=normalizeRequest(r);return {name:n.name,request:{
       method:n.method,header:Object.entries(n.headers).map(([key,value])=>({key,value})),
+      auth:postmanAuthOut(n.auth),
       url:{raw:n.url},body:n.body?{mode:'raw',raw:n.body}:undefined}};})};
 }
 function getPath(obj,path){
